@@ -34,40 +34,83 @@ class MyLearningController extends Controller
             'coursesinfo' => $coursesinfo,
         ]);
     }
+
     // public function coursevideo(Video $video, Response $response, $slug)
     // {
-    //     $course = Course::with('units.topics', 'videos')
+    //     $course = Course::with(['units.topics.videos', 'units.videos', 'videos'])
     //         ->where('slug', $slug)
     //         ->first();
 
-    //     $course['embed_url'] = $course->video->embed_url;
-    //     $course['id'] = $course->video->id;
-    //     $course['embed_url'] = $course->video->video_type;
-    //     $course['embed_url'] = $course->video->video_path;
-    //     $course['embed_url'] = $course->video->duration;
-    //     $course['embed_url'] = $course->video->status;  
-    //     dd($course->getAttribute());     
-    //     $units = collect();
-    //     if ($course->units->isNotEmpty()) {
-    //         $units = $course->units->map(function ($unitinfo) {
-    //             return [
-    //                 'id' => $unitinfo->id,
-    //                 'title' => $unitinfo->title,
-    //                 'topics' => $unitinfo->topics->map(function ($topic) {
-    //                     return [
-    //                         'id' => $topic->id,
-    //                         'topic_name' => $topic->name,
-    //                     ];
-    //                 }),
-    //             ];
-    //         });
+    //     if (!$course) {
+    //         abort(404, 'Course not found');
     //     }
 
-    //     dd($units);
+    //     $courseVideos = $course->videos
+    //         ->filter(fn($vid) => $vid->status) 
+    //         ->map(function ($vid) {
+    //             return [
+    //                 'id'        => $vid->id,
+    //                 'embed_url' => $vid->embed_url,
+    //                 'type'      => $vid->video_type,
+    //                 'path'      => $vid->video_path,
+    //                 'duration'  => $vid->duration,
+    //                 'status'    => $vid->status,
+    //             ];
+    //         });
+
+    //     $units = $course->units
+    //         ->map(function ($unit) {
+    //             $unitVideos = $unit->videos->filter(fn($vid) => $vid->status)->map(function ($vid) {
+    //                 return [
+    //                     'id'        => $vid->id,
+    //                     'embed_url' => $vid->embed_url,
+    //                     'type'      => $vid->video_type,
+    //                     'path'      => $vid->video_path,
+    //                     'duration'  => $vid->duration,
+    //                     'status'    => $vid->status,
+    //                 ];
+    //             });
+
+    //             $topics = $unit->topics->map(function ($topic) {
+    //                 $topicVideos = $topic->videos->filter(fn($vid) => $vid->status)->map(function ($vid) {
+    //                     return [
+    //                         'id'        => $vid->id,
+    //                         'embed_url' => $vid->embed_url,
+    //                         'type'      => $vid->video_type,
+    //                         'path'      => $vid->video_path,
+    //                         'duration'  => $vid->duration,
+    //                         'status'    => $vid->status,
+    //                     ];
+    //                 });
+
+    //                 return [
+    //                     'id'     => $topic->id,
+    //                     'name'   => $topic->name,
+    //                     'videos' => $topicVideos,
+    //                 ];
+    //             })->filter(fn($topic) => $topic['videos']->isNotEmpty()); 
+    //             return [
+    //                 'id'     => $unit->id,
+    //                 'title'  => $unit->title,
+    //                 'videos' => $unitVideos,
+    //                 'topics' => $topics,
+    //             ];
+    //         })->filter(fn($unit) => $unit['videos']->isNotEmpty() || $unit['topics']->isNotEmpty()); 
 
     //     return Inertia::render('student/mylearning/CoursePlayer', [
-    //         'course_overview' => $course,
-    //         'units' => $units,
+    //         'courseData' => [
+    //             'id'                 => $course->id,
+    //             'name'               => $course->name,
+    //             'slug'               => $course->slug,
+    //             'image'              => $course->image,
+    //             'short_description'  => $course->short_description,
+    //             'duration'           => $course->duration,
+    //             'price'              => $course->price,
+    //             'rating'             => $course->rating,
+    //             'content'            => $course->content,
+    //             'videos'             => $courseVideos,
+    //             'units'              => $units,
+    //         ]
     //     ]);
     // }
     public function coursevideo(Video $video, Response $response, $slug)
@@ -79,10 +122,10 @@ class MyLearningController extends Controller
         if (!$course) {
             abort(404, 'Course not found');
         }
-        // dd($course->toArray());
-        // Course-level videos (sirf jinke video ho)
+
+        /** ----------------- Course Level Videos (no unit_id, no topic_id) ----------------- */
         $courseVideos = $course->videos
-            ->filter(fn($vid) => $vid->status) // ya koi condition jo active videos dikhaye
+            ->filter(fn($vid) => $vid->status && $vid->unit_id === null && $vid->topic_id === null)
             ->map(function ($vid) {
                 return [
                     'id'        => $vid->id,
@@ -94,22 +137,13 @@ class MyLearningController extends Controller
                 ];
             });
 
-        // Units + Topics + Videos
+        /** ----------------- Units ----------------- */
         $units = $course->units
             ->map(function ($unit) {
-                $unitVideos = $unit->videos->filter(fn($vid) => $vid->status)->map(function ($vid) {
-                    return [
-                        'id'        => $vid->id,
-                        'embed_url' => $vid->embed_url,
-                        'type'      => $vid->video_type,
-                        'path'      => $vid->video_path,
-                        'duration'  => $vid->duration,
-                        'status'    => $vid->status,
-                    ];
-                });
-
-                $topics = $unit->topics->map(function ($topic) {
-                    $topicVideos = $topic->videos->filter(fn($vid) => $vid->status)->map(function ($vid) {
+                /** ---- Unit Level Videos (has unit_id, no topic_id) ---- */
+                $unitVideos = $unit->videos
+                    ->filter(fn($vid) => $vid->status && $vid->unit_id !== null && $vid->topic_id === null)
+                    ->map(function ($vid) {
                         return [
                             'id'        => $vid->id,
                             'embed_url' => $vid->embed_url,
@@ -120,12 +154,28 @@ class MyLearningController extends Controller
                         ];
                     });
 
+                /** ---- Topics inside this Unit ---- */
+                $topics = $unit->topics->map(function ($topic) {
+                    /** ---- Topic Level Videos (has course_id, unit_id, topic_id) ---- */
+                    $topicVideos = $topic->videos
+                        ->filter(fn($vid) => $vid->status && $vid->unit_id !== null && $vid->topic_id !== null)
+                        ->map(function ($vid) {
+                            return [
+                                'id'        => $vid->id,
+                                'embed_url' => $vid->embed_url,
+                                'type'      => $vid->video_type,
+                                'path'      => $vid->video_path,
+                                'duration'  => $vid->duration,
+                                'status'    => $vid->status,
+                            ];
+                        });
+
                     return [
                         'id'     => $topic->id,
                         'name'   => $topic->name,
                         'videos' => $topicVideos,
                     ];
-                })->filter(fn($topic) => $topic['videos']->isNotEmpty()); // sirf un topics ko show karo jinke video ho
+                })->filter(fn($topic) => $topic['videos']->isNotEmpty());
 
                 return [
                     'id'     => $unit->id,
@@ -133,33 +183,35 @@ class MyLearningController extends Controller
                     'videos' => $unitVideos,
                     'topics' => $topics,
                 ];
-            })->filter(fn($unit) => $unit['videos']->isNotEmpty() || $unit['topics']->isNotEmpty()); // sirf un units ko show karo jinke video ho
+            })
+            ->filter(fn($unit) => $unit['videos']->isNotEmpty() || $unit['topics']->isNotEmpty());
         // dd(['courseData' => [
-        //     'id'                 => $course->id,
-        //     'name'               => $course->name,
-        //     'slug'               => $course->slug,
-        //     'image'              => $course->image,
-        //     'short_description'  => $course->short_description,
-        //     'duration'           => $course->duration,
-        //     'price'              => $course->price,
-        //     'rating'             => $course->rating,
-        //     'content'            => $course->content,
-        //     'videos'             => $courseVideos,
-        //     'units'              => $units,
+        //     'id'                => $course->id,
+        //     'name'              => $course->name,
+        //     'slug'              => $course->slug,
+        //     'image'             => $course->image,
+        //     'short_description' => $course->short_description,
+        //     'duration'          => $course->duration,
+        //     'price'             => $course->price,
+        //     'rating'            => $course->rating,
+        //     'content'           => $course->content,
+        //     'videos'            => $courseVideos, // ✅ Only course-level videos
+        //     'units'             => $units,        // ✅ Units with unit-level + topic-level videos
         // ]]);
+        /** ----------------- Return Data ----------------- */
         return Inertia::render('student/mylearning/CoursePlayer', [
             'courseData' => [
-                'id'                 => $course->id,
-                'name'               => $course->name,
-                'slug'               => $course->slug,
-                'image'              => $course->image,
-                'short_description'  => $course->short_description,
-                'duration'           => $course->duration,
-                'price'              => $course->price,
-                'rating'             => $course->rating,
-                'content'            => $course->content,
-                'videos'             => $courseVideos,
-                'units'              => $units,
+                'id'                => $course->id,
+                'name'              => $course->name,
+                'slug'              => $course->slug,
+                'image'             => $course->image,
+                'short_description' => $course->short_description,
+                'duration'          => $course->duration,
+                'price'             => $course->price,
+                'rating'            => $course->rating,
+                'content'           => $course->content,
+                'videos'            => $courseVideos, // ✅ Only course-level videos
+                'units'             => $units,        // ✅ Units with unit-level + topic-level videos
             ]
         ]);
     }
